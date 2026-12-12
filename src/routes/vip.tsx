@@ -8,6 +8,7 @@ export const Route = createFileRoute("/vip")({
     meta: [
       { title: "VIP Black | InfectadoZ" },
       { name: "description", content: "Veja o que inclui o VIP Black do InfectadoZ: incluindo 70 slots e os itens do pacote." },
+      { property: "og:title", content: "VIP Black | InfectadoZ" }, { property: "og:description", content: "Veja o que inclui o VIP Black do InfectadoZ: incluindo 70 slots e os itens do pacote." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: VipPage,

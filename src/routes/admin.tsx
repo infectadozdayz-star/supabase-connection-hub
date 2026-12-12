@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Administração | InfectadoZ" }, { name: "description", content: "Acompanhamento de pagamentos e entregas do InfectadoZ." }] }),
+  head: () => ({ meta: [{ title: "Administração | InfectadoZ" }, { name: "description", content: "Acompanhamento de pagamentos e entregas do InfectadoZ." }, { property: "og:title", content: "Administração | InfectadoZ" }, { property: "og:description", content: "Acompanhamento de pagamentos e entregas do InfectadoZ." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: AdminPage,
 });
 

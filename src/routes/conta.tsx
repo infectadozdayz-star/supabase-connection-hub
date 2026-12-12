@@ -5,7 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/conta")({
-  head: () => ({ meta: [{ title: "Minha conta | InfectadoZ" }, { name: "description", content: "Entre, crie sua conta InfectadoZ ou atualize seu nick de jogo." }] }),
+  head: () => ({ meta: [{ title: "Minha conta | InfectadoZ" }, { name: "description", content: "Entre, crie sua conta InfectadoZ ou atualize seu nick de jogo." }, { property: "og:title", content: "Minha conta | InfectadoZ" }, { property: "og:description", content: "Entre, crie sua conta InfectadoZ ou atualize seu nick de jogo." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: AccountPage,
 });
 

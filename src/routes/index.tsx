@@ -8,6 +8,7 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "InfectadoZ | Mercado DayZ" },
       { name: "description", content: "Loja do InfectadoZ para apoiar o servidor DayZ vanilla, com VIP, bases e veículos." },
+      { property: "og:title", content: "InfectadoZ | Mercado DayZ" }, { property: "og:description", content: "Loja do InfectadoZ para apoiar o servidor DayZ vanilla, com VIP, bases e veículos." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Index,

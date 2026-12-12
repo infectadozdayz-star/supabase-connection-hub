@@ -97,6 +97,8 @@ export type Database = {
     }
     Functions: {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_player_nick_available: { Args: { p_nick: string }; Returns: boolean }
+      save_player_nick: { Args: { p_nick: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

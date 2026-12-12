@@ -14,13 +14,89 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      player_profiles: {
+        Row: {
+          created_at: string
+          game_nick: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          game_nick: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          game_nick?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      purchase_orders: {
+        Row: {
+          buyer_email: string | null
+          claim_code: string | null
+          created_at: string
+          delivered_at: string | null
+          delivered_by: string | null
+          fulfillment_status: string
+          id: string
+          item_name: string
+          item_sku: string
+          paid_at: string | null
+          payment_status: string
+          price_cents: number
+          provider_payment_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_email?: string | null
+          claim_code?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          delivered_by?: string | null
+          fulfillment_status?: string
+          id?: string
+          item_name: string
+          item_sku: string
+          paid_at?: string | null
+          payment_status?: string
+          price_cents: number
+          provider_payment_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          buyer_email?: string | null
+          claim_code?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          delivered_by?: string | null
+          fulfillment_status?: string
+          id?: string
+          item_name?: string
+          item_sku?: string
+          paid_at?: string | null
+          payment_status?: string
+          price_cents?: number
+          provider_payment_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

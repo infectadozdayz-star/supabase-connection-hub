@@ -1,0 +1,147 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/conta")({
+  head: () => ({ meta: [{ title: "Minha conta | InfectadoZ" }, { name: "description", content: "Entre, crie sua conta InfectadoZ ou atualize seu nick de jogo." }] }),
+  component: AccountPage,
+});
+
+type Order = {
+  id: string; item_name: string; buyer_email?: string; game_nick?: string;
+  claim_code?: string | null; payment_status: string; fulfillment_status: string; created_at: string;
+};
+type Mode = "login" | "register" | "reset";
+
+function AccountPage() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [mode, setMode] = useState<Mode>("login");
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [nick, setNick] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [ordersNotice, setOrdersNotice] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    try {
+      supabase.auth.getSession().then(({ data }) => {
+        if (alive) {
+          setSession(data.session);
+          setNick(String(data.session?.user.user_metadata?.["game_nick"] ?? ""));
+        }
+      }).catch(() => alive && setMessage("Não foi possível conectar ao serviço de conta."));
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => {
+        if (!alive) return;
+        setSession(next);
+        setNick(String(next?.user.user_metadata?.["game_nick"] ?? ""));
+      });
+      return () => { alive = false; subscription.unsubscribe(); };
+    } catch {
+      setMessage("Conecte o Supabase Auth no projeto Lovable para ativar as contas.");
+      return () => { alive = false; };
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!session) { setOrders([]); setOrdersNotice(""); return; }
+    let alive = true;
+    (supabase as any).from("purchase_orders")
+      .select("id,item_name,claim_code,payment_status,fulfillment_status,created_at")
+      .eq("user_id", session.user.id).order("created_at", { ascending: false })
+      .then(({ data, error }: { data: Order[] | null; error: { message: string } | null }) => {
+        if (!alive) return;
+        if (error) { setOrdersNotice("O histórico de compras será ativado quando a tabela segura de pedidos for criada no Supabase."); return; }
+        setOrders(data ?? []);
+      }).catch(() => alive && setOrdersNotice("O histórico de compras ainda não está disponível."));
+    return () => { alive = false; };
+  }, [session]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("");
+    setLoading(true);
+    try {
+      if (mode === "register") {
+        if (!nick.trim()) throw new Error("Informe o nick usado no jogo.");
+        if (password.length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres.");
+        if (password !== confirmPassword) throw new Error("As senhas não coincidem.");
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { game_nick: nick.trim() }, emailRedirectTo: window.location.origin + "/conta" },
+        });
+        if (error) throw error;
+        if (!data.session) setMessage("Cadastro criado. Confira seu e-mail para confirmar a conta e entrar.");
+        else setMessage("Conta criada com sucesso.");
+      } else if (mode === "login") {
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin + "/conta" });
+        if (error) throw error;
+        setMessage("Enviamos o link de redefinição para seu e-mail.");
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Não foi possível concluir. Confira os dados e tente de novo.");
+    } finally { setLoading(false); }
+  }
+
+  async function saveNick(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true); setMessage("");
+    try {
+      if (!session) throw new Error("Entre novamente para atualizar o perfil.");
+      const { error } = await supabase.auth.updateUser({ data: { game_nick: nick.trim() } });
+      if (error) throw error;
+      const { error: profileError } = await (supabase as any).from("player_profiles").upsert(
+        { user_id: session.user.id, game_nick: nick.trim(), updated_at: new Date().toISOString() },
+        { onConflict: "user_id" },
+      );
+      if (profileError) throw new Error("O nick foi salvo na conta, mas a tabela de perfis do servidor ainda precisa ser configurada.");
+      setMessage("Nick do jogo atualizado.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Não foi possível salvar o nick."); }
+    finally { setLoading(false); }
+  }
+
+  async function logout() { await supabase.auth.signOut(); setMessage("Você saiu da conta."); }
+  const isAdmin = session?.user.app_metadata?.["role"] === "admin";
+
+  return <main className="iz-account">
+    <style>{styles}</style>
+    <div className="iz-account-top"><Link to="/" className="iz-brand">INFECTADO<span>Z</span></Link><Link to="/" className="iz-back">Voltar à loja</Link></div>
+    <div className="iz-account-shell">
+      <section className="iz-account-art"><div className="iz-art-glow"/><div className="iz-art-grid"/><div className="iz-symbol">Z</div><div className="iz-art-copy"><span>INFECTADOZ · DAYZ</span><h1>Sobreviva.<br/><em>Apoie.</em></h1><p>Entre para acompanhar seu VIP Black, o código de resgate e o status da entrega.</p></div></section>
+      <section className="iz-account-panel">
+        {session ? <>
+          <div className="iz-eyebrow">CONTA DO SOBREVIVENTE</div><h2>Meu perfil</h2><p className="iz-sub">Mantenha o nick de jogo correto para a entrega dos itens.</p>
+          <form onSubmit={saveNick} className="iz-form"><label>E-mail<input value={session.user.email ?? ""} disabled /></label><label>Nick no jogo<input value={nick} onChange={e=>setNick(e.target.value)} required placeholder="Seu nick exato no DayZ" /></label><button disabled={loading}>{loading ? "Salvando..." : "Salvar perfil"}</button></form>
+          {message && <div className="iz-message">{message}</div>}
+          <div className="iz-orders"><div className="iz-orders-title"><h3>Minhas compras</h3><span>{orders.length}</span></div>{ordersNotice ? <p className="iz-muted">{ordersNotice}</p> : orders.length ? orders.map(order=><article className="iz-order" key={order.id}><div><strong>{order.item_name}</strong><small>{new Date(order.created_at).toLocaleDateString("pt-BR")}</small></div><span className={order.fulfillment_status==="completed"?"iz-status done":"iz-status"}>{order.fulfillment_status==="completed"?"Concluído":"Pendente"}</span>{order.claim_code && <p className="iz-code">Código para enviar no Discord: <code>{order.claim_code}</code></p>}</article>) : <p className="iz-muted">Suas compras e códigos aparecerão aqui após a confirmação do pagamento.</p>}</div>
+          <div className="iz-account-actions">{isAdmin && <Link to="/admin" className="iz-admin-link">Abrir painel administrador →</Link>}<button className="iz-logout" onClick={logout}>Sair da conta</button></div>
+        </> : <>
+          <div className="iz-eyebrow">{mode==="register"?"NOVO SOBREVIVENTE":mode==="reset"?"RECUPERAÇÃO DE ACESSO":"ACESSO À COMUNIDADE"}</div>
+          <h2>{mode==="register"?"Criar conta":mode==="reset"?"Redefinir senha":"Entrar"}</h2>
+          <p className="iz-sub">{mode==="register"?"Use seu e-mail, senha e nick de jogo.":mode==="reset"?"Informe seu e-mail para receber um link de redefinição.":"Entre com o e-mail cadastrado para acompanhar suas compras."}</p>
+          <form onSubmit={submit} className="iz-form">
+            {mode==="register" && <label>Nick no jogo<input value={nick} onChange={e=>setNick(e.target.value)} required autoComplete="nickname" placeholder="Ex.: NetoSurvivor" /></label>}
+            <label>E-mail<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email" placeholder="voce@email.com" /></label>
+            {mode!=="reset" && <label>Senha<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required minLength={8} autoComplete={mode==="register"?"new-password":"current-password"} placeholder="Mínimo de 8 caracteres" /></label>}
+            {mode==="register" && <label>Confirmar senha<input type="password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} required minLength={8} autoComplete="new-password" placeholder="Digite a senha novamente" /></label>}
+            <button disabled={loading}>{loading?"Aguarde...":mode==="register"?"Criar minha conta":mode==="reset"?"Enviar link":"Entrar"}</button>
+          </form>
+          {message && <div className="iz-message">{message}</div>}
+          <div className="iz-mode-links">{mode==="login"?<><button onClick={()=>{setMode("register");setMessage("")}}>Criar conta</button><button onClick={()=>{setMode("reset");setMessage("")}}>Esqueci minha senha</button></>:<button onClick={()=>{setMode("login");setMessage("")}}>Voltar para entrar</button>}</div>
+        </>}
+      </section>
+    </div>
+  </main>;
+}
+
+const styles=`
+.iz-account{min-height:100vh;background:#0e100e;color:#f0f1e9;font-family:"DM Sans",Arial,sans-serif;padding:0 24px 42px}.iz-account *{box-sizing:border-box}.iz-account-top{height:82px;max-width:1160px;margin:auto;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff17}.iz-brand{font:900 24px Impact,sans-serif;font-style:italic;color:#f0f1e9;text-decoration:none;letter-spacing:-.04em}.iz-brand span{color:#f34b35;text-shadow:0 0 17px #f34b3580}.iz-back{font-size:12px;color:#c5c8bd;text-decoration:none}.iz-account-shell{max-width:1080px;min-height:630px;margin:50px auto;display:grid;grid-template-columns:1fr 1fr;border:1px solid #ffffff16;background:#131612;box-shadow:0 30px 80px #0008}.iz-account-art{position:relative;overflow:hidden;min-height:620px;background:radial-gradient(ellipse at 70% 54%,#792c2528,transparent 45%),linear-gradient(145deg,#1b2019,#10120f);display:flex;align-items:flex-end;padding:52px}.iz-art-grid{position:absolute;inset:0;background-image:linear-gradient(#beca9d0b 1px,transparent 1px),linear-gradient(90deg,#beca9d0b 1px,transparent 1px);background-size:40px 40px;mask-image:linear-gradient(130deg,#000,transparent 90%)}.iz-art-glow{position:absolute;width:280px;aspect-ratio:1;border-radius:50%;background:#b5352720;filter:blur(50px);right:10%;top:20%}.iz-symbol{position:absolute;right:-8%;top:8%;font:italic 900 440px/.8 Impact,sans-serif;color:#c63e2c17;transform:rotate(-16deg);text-shadow:0 0 80px #f34b3510}.iz-art-copy{position:relative;z-index:1}.iz-art-copy>span,.iz-eyebrow{color:#f34b35;font-size:9px;font-weight:800;letter-spacing:.2em}.iz-art-copy h1{font:900 clamp(56px,7vw,82px)/.82 Impact,sans-serif;letter-spacing:-.03em;margin:18px 0;text-transform:uppercase}.iz-art-copy h1 em{color:#f34b35;font-style:normal}.iz-art-copy p{color:#aaaFA3;font-size:12px;line-height:1.8;max-width:350px}.iz-account-panel{padding:56px clamp(28px,5vw,64px);display:flex;flex-direction:column;justify-content:center}.iz-account-panel h2{font:900 42px/.95 Impact,sans-serif;text-transform:uppercase;margin:14px 0 10px}.iz-sub{font-size:12px;line-height:1.7;color:#a4a89d;margin:0 0 26px}.iz-form{display:grid;gap:15px}.iz-form label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#bfc2b8;display:grid;gap:7px}.iz-form input{width:100%;height:45px;background:#0d100d;color:#f0f1e9;border:1px solid #ffffff25;padding:0 12px;font:12px Arial,sans-serif;outline:none}.iz-form input:focus{border-color:#f34b35}.iz-form input:disabled{color:#858a7e}.iz-form button,.iz-account-panel .iz-form>button{height:46px;border:0;background:#f34b35;color:#15150f;font-weight:900;font-size:10px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;margin-top:5px}.iz-form button:disabled{opacity:.55;cursor:wait}.iz-mode-links{display:flex;justify-content:space-between;gap:12px;margin-top:18px}.iz-mode-links button,.iz-logout{border:0;background:none;color:#b2b7aa;font:11px Arial,sans-serif;text-decoration:underline;cursor:pointer;padding:5px 0}.iz-message{margin-top:14px;background:#f34b3512;border:1px solid #f34b3550;color:#ffd5ca;padding:11px 12px;font-size:11px;line-height:1.5}.iz-orders{border-top:1px solid #ffffff17;margin-top:27px;padding-top:20px}.iz-orders-title{display:flex;align-items:center;justify-content:space-between}.iz-orders-title h3{font:700 22px Impact,sans-serif;text-transform:uppercase;margin:0}.iz-orders-title>span{font-size:10px;color:#f2c46d}.iz-muted{color:#9a9e92;font-size:11px;line-height:1.6}.iz-order{display:grid;grid-template-columns:1fr auto;gap:7px 12px;border-bottom:1px solid #ffffff13;padding:14px 0}.iz-order strong{font-size:11px}.iz-order small{display:block;color:#92978b;font-size:9px;margin-top:5px}.iz-status{font-size:9px;color:#f4c56b;border:1px solid #f4c56b50;padding:5px 7px;height:max-content}.iz-status.done{color:#73d592;border-color:#73d59266;background:#73d59212}.iz-code{grid-column:1/-1;color:#c8cbbb;font-size:10px}.iz-code code{color:#f3cb82;font-weight:800;letter-spacing:.1em}.iz-account-actions{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:16px}.iz-admin-link{font-size:10px;color:#f2c46d;text-decoration:none}.iz-logout{color:#999d92}.@media(max-width:760px){.iz-account{padding:0 14px 24px}.iz-account-top{height:68px}.iz-account-shell{grid-template-columns:1fr;margin:24px auto;min-height:0}.iz-account-art{min-height:190px;padding:27px}.iz-symbol{font-size:230px;right:-7%;top:0}.iz-art-copy h1{font-size:48px;margin:10px 0}.iz-art-copy p{margin:0;max-width:270px}.iz-account-panel{padding:32px 24px}.iz-account-panel h2{font-size:36px}}`;

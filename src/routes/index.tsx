@@ -17,7 +17,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   return (
     <iframe
-      src={`/store.html?${new URLSearchParams({ survivor: survivorAsset, z: zAsset }).toString()}`}
+      src={`/store.html?${new URLSearchParams({ survivor: survivorAsset, z: zAsset, framing: "waist-v2" }).toString()}`}
       title="Mercado InfectadoZ DayZ"
       style={{ position: "fixed", inset: 0, width: "100%", height: "100dvh", border: 0 }}
     />

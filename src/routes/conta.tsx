@@ -90,7 +90,7 @@ function AccountPage() {
         const cleanNick = nick.trim();
         const { data: available, error: availabilityError } = await (supabase as any).rpc(
           "is_player_nick_available",
-          { p_game_nick: cleanNick },
+          { p_nick: cleanNick },
         );
         if (availabilityError) throw new Error("Não foi possível verificar o nick agora. Tente novamente.");
         if (available !== true) throw new Error(NICK_TAKEN_MESSAGE);
@@ -103,7 +103,7 @@ function AccountPage() {
         if (error) {
           const { data: stillAvailable, error: recheckError } = await (supabase as any).rpc(
             "is_player_nick_available",
-            { p_game_nick: cleanNick },
+            { p_nick: cleanNick },
           );
           if (!recheckError && stillAvailable === false) throw new Error(NICK_TAKEN_MESSAGE);
           if (isNickConflict(error)) throw new Error(NICK_TAKEN_MESSAGE);
@@ -129,7 +129,7 @@ function AccountPage() {
     setLoading(true); setMessage("");
     try {
       if (!session) throw new Error("Entre novamente para atualizar o perfil.");
-      const { error } = await (supabase as any).rpc("save_player_nick", { p_game_nick: nick.trim() });
+      const { error } = await (supabase as any).rpc("save_player_nick", { p_nick: nick.trim() });
       if (error) {
         if (isNickConflict(error)) throw new Error(NICK_TAKEN_MESSAGE);
         throw new Error(error.message || "Não foi possível salvar o nick.");

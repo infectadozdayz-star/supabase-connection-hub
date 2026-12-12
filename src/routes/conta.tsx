@@ -15,6 +15,15 @@ type Order = {
 };
 type Mode = "login" | "register" | "reset";
 
+const NICK_TAKEN_MESSAGE = "Esse nick já está cadastrado. Escolha outro.";
+
+function isNickConflict(error: unknown) {
+  if (!error || typeof error !== "object") return false;
+  const value = error as { code?: string; message?: string; details?: string; hint?: string };
+  const text = [value.message, value.details, value.hint].filter(Boolean).join(" ").toLowerCase();
+  return value.code === "23505" || text.includes("game_nick_taken") || text.includes("player_profiles_game_nick") || text.includes("duplicate key");
+}
+
 function AccountPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [mode, setMode] = useState<Mode>("login");
@@ -71,12 +80,28 @@ function AccountPage() {
         if (!nick.trim()) throw new Error("Informe o nick usado no jogo.");
         if (password.length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres.");
         if (password !== confirmPassword) throw new Error("As senhas não coincidem.");
+        const cleanNick = nick.trim();
+        const { data: available, error: availabilityError } = await (supabase as any).rpc(
+          "is_game_nick_available",
+          { p_game_nick: cleanNick },
+        );
+        if (availabilityError) throw new Error("Não foi possível verificar o nick agora. Tente novamente.");
+        if (available !== true) throw new Error(NICK_TAKEN_MESSAGE);
+
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { game_nick: nick.trim() }, emailRedirectTo: window.location.origin + "/conta" },
+          options: { data: { game_nick: cleanNick }, emailRedirectTo: window.location.origin + "/conta" },
         });
-        if (error) throw error;
+        if (error) {
+          const { data: stillAvailable, error: recheckError } = await (supabase as any).rpc(
+            "is_game_nick_available",
+            { p_game_nick: cleanNick },
+          );
+          if (!recheckError && stillAvailable === false) throw new Error(NICK_TAKEN_MESSAGE);
+          if (isNickConflict(error)) throw new Error(NICK_TAKEN_MESSAGE);
+          throw error;
+        }
         if (!data.session) setMessage("Cadastro criado. Confira seu e-mail para confirmar a conta e entrar.");
         else setMessage("Conta criada com sucesso.");
       } else if (mode === "login") {
@@ -88,7 +113,7 @@ function AccountPage() {
         setMessage("Enviamos o link de redefinição para seu e-mail.");
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Não foi possível concluir. Confira os dados e tente de novo.");
+      setMessage(isNickConflict(error) ? NICK_TAKEN_MESSAGE : error instanceof Error ? error.message : "Não foi possível concluir. Confira os dados e tente de novo.");
     } finally { setLoading(false); }
   }
 
@@ -97,15 +122,15 @@ function AccountPage() {
     setLoading(true); setMessage("");
     try {
       if (!session) throw new Error("Entre novamente para atualizar o perfil.");
-      const { error } = await supabase.auth.updateUser({ data: { game_nick: nick.trim() } });
-      if (error) throw error;
-      const { error: profileError } = await (supabase as any).from("player_profiles").upsert(
-        { user_id: session.user.id, game_nick: nick.trim(), updated_at: new Date().toISOString() },
-        { onConflict: "user_id" },
-      );
-      if (profileError) throw new Error("O nick foi salvo na conta, mas a tabela de perfis do servidor ainda precisa ser configurada.");
+      const { error } = await (supabase as any).rpc("save_game_nick", { p_game_nick: nick.trim() });
+      if (error) {
+        if (isNickConflict(error)) throw new Error(NICK_TAKEN_MESSAGE);
+        throw new Error(error.message || "Não foi possível salvar o nick.");
+      }
       setMessage("Nick do jogo atualizado.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Não foi possível salvar o nick."); }
+    } catch (error) {
+      setMessage(isNickConflict(error) ? NICK_TAKEN_MESSAGE : error instanceof Error ? error.message : "Não foi possível salvar o nick.");
+    }
     finally { setLoading(false); }
   }
 

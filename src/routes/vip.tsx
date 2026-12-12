@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import survivorAsset from "@/assets/infectadoz-survivor.png";
-import zAsset from "@/assets/infectadoz-z.webp";
+
+const survivorAsset = "/infectadoz-survivor.png";
+const zAsset = "/infectadoz-z.webp";
 
 export const Route = createFileRoute("/vip")({
   head: () => ({
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/vip")({
 function VipPage() {
   return (
     <iframe
-      src={`/vip.html?${new URLSearchParams({ survivor: survivorAsset, z: zAsset }).toString()}` }
+      src={`/vip.html?${new URLSearchParams({ survivor: survivorAsset, z: zAsset }).toString()}`}
       title="Detalhes do VIP Black InfectadoZ"
       style={{ position: "fixed", inset: 0, width: "100%", height: "100dvh", border: 0 }}
     />

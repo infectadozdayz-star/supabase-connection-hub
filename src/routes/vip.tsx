@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const survivorAsset = "/infectadoz-survivor.png";
-const zAsset = "/infectadoz-z.webp";
+const survivorAsset = "/codex-clipboard-79306372-05fe-4a49-86a0-8d21a01d1be6.png";
+const zAsset = "/codex-clipboard-7864be64-0709-494a-846c-7ae17fe71754.png";
 
 export const Route = createFileRoute("/vip")({
   head: () => ({

@@ -21,7 +21,7 @@ function isNickConflict(error: unknown) {
   if (!error || typeof error !== "object") return false;
   const value = error as { code?: string; message?: string; details?: string; hint?: string };
   const text = [value.message, value.details, value.hint].filter(Boolean).join(" ").toLowerCase();
-  return value.code === "23505" || text.includes("game_nick_taken") || text.includes("player_profiles_game_nick") || text.includes("duplicate key");
+  return value.code === "23505" || text.includes("game_nick_taken") || text.includes("player_profiles_game_nick") || text.includes("duplicate key") || text.includes("player_profiles_nick_unique") || text.includes("já está cadastrado");
 }
 
 function AccountPage() {
@@ -39,16 +39,23 @@ function AccountPage() {
   useEffect(() => {
     let alive = true;
     try {
+      const loadGameNick = async (currentSession: Session | null) => {
+        if (!currentSession) { if (alive) setNick(""); return; }
+        const fallback = String(currentSession.user.user_metadata?.["game_nick"] ?? "");
+        try {
+          const { data: profile, error } = await (supabase as any).from("player_profiles")
+            .select("game_nick").eq("user_id", currentSession.user.id).maybeSingle();
+          if (alive) setNick(String(!error && profile?.game_nick ? profile.game_nick : fallback));
+        } catch { if (alive) setNick(fallback); }
+      };
       supabase.auth.getSession().then(({ data }) => {
-        if (alive) {
-          setSession(data.session);
-          setNick(String(data.session?.user.user_metadata?.["game_nick"] ?? ""));
-        }
+        if (alive) setSession(data.session);
+        void loadGameNick(data.session);
       }).catch(() => alive && setMessage("Não foi possível conectar ao serviço de conta."));
       const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => {
         if (!alive) return;
         setSession(next);
-        setNick(String(next?.user.user_metadata?.["game_nick"] ?? ""));
+        void loadGameNick(next);
       });
       return () => { alive = false; subscription.unsubscribe(); };
     } catch {
@@ -82,7 +89,7 @@ function AccountPage() {
         if (password !== confirmPassword) throw new Error("As senhas não coincidem.");
         const cleanNick = nick.trim();
         const { data: available, error: availabilityError } = await (supabase as any).rpc(
-          "is_game_nick_available",
+          "is_player_nick_available",
           { p_game_nick: cleanNick },
         );
         if (availabilityError) throw new Error("Não foi possível verificar o nick agora. Tente novamente.");
@@ -95,7 +102,7 @@ function AccountPage() {
         });
         if (error) {
           const { data: stillAvailable, error: recheckError } = await (supabase as any).rpc(
-            "is_game_nick_available",
+            "is_player_nick_available",
             { p_game_nick: cleanNick },
           );
           if (!recheckError && stillAvailable === false) throw new Error(NICK_TAKEN_MESSAGE);
@@ -122,7 +129,7 @@ function AccountPage() {
     setLoading(true); setMessage("");
     try {
       if (!session) throw new Error("Entre novamente para atualizar o perfil.");
-      const { error } = await (supabase as any).rpc("save_game_nick", { p_game_nick: nick.trim() });
+      const { error } = await (supabase as any).rpc("save_player_nick", { p_game_nick: nick.trim() });
       if (error) {
         if (isNickConflict(error)) throw new Error(NICK_TAKEN_MESSAGE);
         throw new Error(error.message || "Não foi possível salvar o nick.");

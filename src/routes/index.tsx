@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const survivorAsset = "/exec-69e2584f-fd30-4c01-b51a-7ea3ab9a5ecd.png";
+const survivorAsset = "/codex-clipboard-949d5cb1-282a-4814-8539-c97d44a2e52f.png";
 const zAsset = "/codex-clipboard-7864be64-0709-494a-846c-7ae17fe71754.png";
 
 export const Route = createFileRoute("/")({

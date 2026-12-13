@@ -154,3 +154,10 @@
     color: var(--color-foreground);
   }
 }
+/* Hide the Lovable editing badge in the app shell. */
+#lovable-badge,
+#lovable-badge-container,
+.lovable-badge,
+[data-lovable-badge] {
+  display: none !important;
+}

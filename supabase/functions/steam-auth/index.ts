@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
   const created = await admin.auth.admin.createUser({
     email, password: base64url(crypto.getRandomValues(new Uint8Array(36))) + "aA9!",
     email_confirm: true,
-    user_metadata: { provider: "steam", steam_id: steamId, steam_persona: persona, steam_avatar: avatar },
+    user_metadata: { provider: "steam", steam_id: steamId, steam_persona: persona, steam_avatar: avatar, game_nick: persona },
     app_metadata: { provider: "steam", providers: ["steam"] },
   });
   if (created.error) {

@@ -2,3 +2,6 @@ project_id = "zvlqixothdctlzpqpttp"
 
 [functions.mercadopago-webhook]
 verify_jwt = false
+
+[functions.steam-auth]
+verify_jwt = false

@@ -47,12 +47,15 @@ Deno.serve(async (req) => {
       "openid.identity": "http://specs.openid.net/auth/2.0/identifier_select",
       "openid.claimed_id": "http://specs.openid.net/auth/2.0/identifier_select",
     });
-    return Response.redirect(OPENID_ENDPOINT + "?" + params.toString(), 302);
+    const response = Response.redirect(OPENID_ENDPOINT + "?" + params.toString(), 302);
+    response.headers.append("Set-Cookie", `iz_steam_state=${state}; Max-Age=600; Path=/functions/v1/steam-auth; Secure; HttpOnly; SameSite=Lax`);
+    return response;
   }
   if (action !== "callback") return htmlError("Ação de autenticação inválida.");
   const state = url.searchParams.get("state") ?? "";
   const sig = url.searchParams.get("sig") ?? "";
-  if (!state || !sig || !(await validState(state, sig, stateSecret))) return htmlError("Sessão expirada ou inválida. Inicie o login novamente.");
+  const stateCookie = req.headers.get("cookie")?.split(";").map((part) => part.trim()).find((part) => part.startsWith("iz_steam_state="))?.slice("iz_steam_state=".length);
+  if (!state || !sig || stateCookie !== state || !(await validState(state, sig, stateSecret))) return htmlError("Sessão expirada ou inválida. Inicie o login novamente.");
   if (url.searchParams.get("openid.mode") !== "id_res") return redirect("/conta?steam=cancelled");
 
   const claimedId = url.searchParams.get("openid.claimed_id") ?? "";
@@ -101,5 +104,7 @@ Deno.serve(async (req) => {
   }
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo: SITE + "/conta" } });
   if (link.error || !link.data.properties?.action_link) return htmlError("Sua conta Steam foi identificada, mas não foi possível abrir a sessão. Verifique a configuração de autenticação do Supabase.");
-  return Response.redirect(link.data.properties.action_link, 302);
+  const response = Response.redirect(link.data.properties.action_link, 302);
+  response.headers.append("Set-Cookie", "iz_steam_state=; Max-Age=0; Path=/functions/v1/steam-auth; Secure; HttpOnly; SameSite=Lax");
+  return response;
 });
